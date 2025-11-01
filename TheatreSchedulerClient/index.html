@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Theatre Scheduler</title>
+</head>
+<body>
+  <h1>Theatre Scheduler</h1>
+  <p>Geben Sie die Szenen-IDs (durch Kommas getrennt) ein:</p>
+  <input type="text" id="sceneInput" />
+  <button id="fetchBtn">Mögliche Termine anzeigen</button>
+  <ul id="results"></ul>
+
+<script>
+document.getElementById('fetchBtn').addEventListener('click', () => {
+  const input = document.getElementById('sceneInput').value;
+  const ids = input.split(',').map(s => s.trim()).filter(s => s.length > 0);
+  if (ids.length === 0) return;
+  // Build query parameters: sceneIds=1&sceneIds=2...
+  const params = ids.map(id => 'sceneIds=' + encodeURIComponent(id)).join('&');
+  fetch('http://localhost:5000/api/schedule/availableslots?' + params)
+    .then(response => response.json())
+    .then(data => {
+      const list = document.getElementById('results');
+      list.innerHTML = '';
+      data.forEach(slot => {
+        const li = document.createElement('li');
+        li.textContent = new Date(slot.start).toLocaleString() + ' – ' + new Date(slot.end).toLocaleString();
+        list.appendChild(li);
+      });
+    })
+    .catch(err => console.error(err));
+});
+</script>
+</body>
+</html>

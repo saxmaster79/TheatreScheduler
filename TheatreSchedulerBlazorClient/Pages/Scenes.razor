@@ -1,0 +1,137 @@
+@page "/scenes"
+@inject HttpClient Http
+
+<h3>Szenen</h3>
+
+<!-- Add new scene -->
+<div class="mb-4">
+    <h5>Neue Szene</h5>
+    <label class="form-label">Titel</label>
+    <input class="form-control" @bind="newSceneTitle" placeholder="Titel" />
+    <button class="btn btn-primary mt-2" @onclick="AddScene">Hinzufügen</button>
+</div>
+
+<!-- List scenes -->
+<h5>Liste der Szenen</h5>
+<ul class="list-group mb-4">
+    @foreach (var scene in scenes)
+    {
+        <li class="list-group-item">
+            <strong>@scene.Title</strong> (ID: @scene.Id)
+            <ul>
+                @foreach (var assignment in scene.Assignments)
+                {
+                    <li>@assignment.ActorName – Einsätze: @assignment.Einsaetze</li>
+                }
+            </ul>
+        </li>
+    }
+</ul>
+
+<!-- Assign actor to scene -->
+<div class="mb-4">
+    <h5>Schauspieler zu Szene zuweisen</h5>
+    <div class="row g-2">
+        <div class="col-md-4">
+            <label class="form-label">Szene</label>
+            <select class="form-select" @bind="selectedSceneId">
+                <option value="">-- wählen --</option>
+                @foreach (var scene in scenes)
+                {
+                    <option value="@scene.Id">@scene.Title</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Schauspieler</label>
+            <select class="form-select" @bind="selectedActorId">
+                <option value="">-- wählen --</option>
+                @foreach (var actor in actors)
+                {
+                    <option value="@actor.Id">@actor.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Einsätze</label>
+            <input type="number" class="form-control" @bind="assignmentEinsaetze" min="1" />
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button class="btn btn-secondary" @onclick="AddAssignment">Zuweisen</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<SceneDto> scenes = new();
+    private List<ActorDto> actors = new();
+    private string newSceneTitle = string.Empty;
+    private int? selectedSceneId;
+    private int? selectedActorId;
+    private int assignmentEinsaetze = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var sceneResult = await Http.GetFromJsonAsync<List<SceneDto>>("api/scenes");
+        if (sceneResult != null) scenes = sceneResult;
+        var actorResult = await Http.GetFromJsonAsync<List<ActorDto>>("api/actors");
+        if (actorResult != null) actors = actorResult;
+
+        // Enrich assignments with actor names
+        foreach (var scene in scenes)
+        {
+            foreach (var assignment in scene.Assignments)
+            {
+                var actor = actors.FirstOrDefault(a => a.Id == assignment.ActorId);
+                assignment.ActorName = actor?.Name ?? string.Empty;
+            }
+        }
+    }
+
+    private async Task AddScene()
+    {
+        if (string.IsNullOrWhiteSpace(newSceneTitle)) return;
+        var resp = await Http.PostAsJsonAsync("api/scenes", new { Title = newSceneTitle });
+        if (resp.IsSuccessStatusCode)
+        {
+            newSceneTitle = string.Empty;
+            await LoadData();
+        }
+    }
+
+    private async Task AddAssignment()
+    {
+        if (selectedSceneId is null || selectedActorId is null || assignmentEinsaetze <= 0) return;
+        var payload = new { SceneId = selectedSceneId.Value, ActorId = selectedActorId.Value, Einsaetze = assignmentEinsaetze };
+        var resp = await Http.PostAsJsonAsync("api/sceneassignments", payload);
+        if (resp.IsSuccessStatusCode)
+        {
+            // reload scenes to show new assignment
+            await LoadData();
+        }
+    }
+
+    private class SceneDto
+    {
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public List<AssignmentDto> Assignments { get; set; } = new();
+    }
+    private class AssignmentDto
+    {
+        public int Id { get; set; }
+        public int ActorId { get; set; }
+        public string ActorName { get; set; } = string.Empty;
+        public int Einsaetze { get; set; }
+    }
+    private class ActorDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

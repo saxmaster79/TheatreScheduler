@@ -1,0 +1,96 @@
+@page "/unavailabilities"
+@inject HttpClient Http
+
+<h3>Schauspieler‑Unverfügbarkeiten</h3>
+
+<div class="mb-4">
+    <h5>Neue Unverfügbarkeit</h5>
+    <div class="row g-2">
+        <div class="col-md-3">
+            <label class="form-label">Schauspieler</label>
+            <select class="form-select" @bind="newActorId">
+                <option value="">-- wählen --</option>
+                @foreach (var actor in actors)
+                {
+                    <option value="@actor.Id">@actor.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Start</label>
+            <input type="datetime-local" class="form-control" @bind="newStart" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Ende</label>
+            <input type="datetime-local" class="form-control" @bind="newEnd" />
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+            <button class="btn btn-primary" @onclick="AddUnavailability">Hinzufügen</button>
+        </div>
+    </div>
+</div>
+
+<h5>Aktuelle Unverfügbarkeiten</h5>
+<ul class="list-group">
+    @foreach (var unav in unavailabilities)
+    {
+        <li class="list-group-item">
+            <strong>@unav.Actor?.Name</strong>: @unav.Start.ToString("g") – @unav.End.ToString("g")
+        </li>
+    }
+</ul>
+
+@code {
+    private List<ActorDto> actors = new();
+    private List<UnavailabilityDto> unavailabilities = new();
+    private int? newActorId;
+    private DateTime newStart = DateTime.Now;
+    private DateTime newEnd = DateTime.Now.AddHours(1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var actorResult = await Http.GetFromJsonAsync<List<ActorDto>>("api/actors");
+        if (actorResult != null) actors = actorResult;
+        var unavResult = await Http.GetFromJsonAsync<List<UnavailabilityDto>>("api/unavailabilities");
+        if (unavResult != null) unavailabilities = unavResult;
+    }
+
+    private async Task AddUnavailability()
+    {
+        if (newActorId == null || newStart >= newEnd) return;
+        var payload = new
+        {
+            ActorId = newActorId.Value,
+            Start = newStart,
+            End = newEnd
+        };
+        var resp = await Http.PostAsJsonAsync("api/unavailabilities", payload);
+        if (resp.IsSuccessStatusCode)
+        {
+            newActorId = null;
+            newStart = DateTime.Now;
+            newEnd = DateTime.Now.AddHours(1);
+            await LoadData();
+        }
+    }
+
+    private class ActorDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private class UnavailabilityDto
+    {
+        public int Id { get; set; }
+        public int ActorId { get; set; }
+        public ActorDto? Actor { get; set; }
+        public DateTime Start { get; set; }
+        public DateTime End { get; set; }
+    }
+}

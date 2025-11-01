@@ -1,0 +1,50 @@
+@page "/actors"
+@inject HttpClient Http
+
+<h3>Schauspieler</h3>
+
+<div class="mb-3">
+    <label class="form-label">Neuer Schauspieler</label>
+    <input class="form-control" @bind="newActorName" placeholder="Name" />
+    <button class="btn btn-primary mt-2" @onclick="AddActor">Hinzufügen</button>
+</div>
+
+<ul class="list-group">
+    @foreach (var actor in actors)
+    {
+        <li class="list-group-item">@actor.Name (ID: @actor.Id)</li>
+    }
+</ul>
+
+@code {
+    private List<ActorDto> actors = new();
+    private string newActorName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadActors();
+    }
+
+    private async Task LoadActors()
+    {
+        var result = await Http.GetFromJsonAsync<List<ActorDto>>("api/actors");
+        if (result != null) actors = result;
+    }
+
+    private async Task AddActor()
+    {
+        if (string.IsNullOrWhiteSpace(newActorName)) return;
+        var response = await Http.PostAsJsonAsync("api/actors", new ActorDto { Name = newActorName });
+        if (response.IsSuccessStatusCode)
+        {
+            newActorName = string.Empty;
+            await LoadActors();
+        }
+    }
+
+    private class ActorDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

@@ -1,0 +1,70 @@
+@page "/venue-unavailabilities"
+@inject HttpClient Http
+
+<h3>Probelokal‑Unverfügbarkeiten</h3>
+
+<div class="mb-4">
+    <h5>Neue Unverfügbarkeit</h5>
+    <div class="row g-2">
+        <div class="col-md-4">
+            <label class="form-label">Start</label>
+            <input type="datetime-local" class="form-control" @bind="newStart" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Ende</label>
+            <input type="datetime-local" class="form-control" @bind="newEnd" />
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+            <button class="btn btn-primary" @onclick="AddUnavailability">Hinzufügen</button>
+        </div>
+    </div>
+</div>
+
+<h5>Aktuelle Unverfügbarkeiten</h5>
+<ul class="list-group">
+    @foreach (var unav in unavailabilities)
+    {
+        <li class="list-group-item">@unav.Start.ToString("g") – @unav.End.ToString("g")</li>
+    }
+</ul>
+
+@code {
+    private List<VenueUnavailabilityDto> unavailabilities = new();
+    private DateTime newStart = DateTime.Now;
+    private DateTime newEnd = DateTime.Now.AddHours(1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var result = await Http.GetFromJsonAsync<List<VenueUnavailabilityDto>>("api/venueunavailabilities");
+        if (result != null) unavailabilities = result;
+    }
+
+    private async Task AddUnavailability()
+    {
+        if (newStart >= newEnd) return;
+        var payload = new
+        {
+            Start = newStart,
+            End = newEnd
+        };
+        var resp = await Http.PostAsJsonAsync("api/venueunavailabilities", payload);
+        if (resp.IsSuccessStatusCode)
+        {
+            newStart = DateTime.Now;
+            newEnd = DateTime.Now.AddHours(1);
+            await LoadData();
+        }
+    }
+
+    private class VenueUnavailabilityDto
+    {
+        public int Id { get; set; }
+        public DateTime Start { get; set; }
+        public DateTime End { get; set; }
+    }
+}
